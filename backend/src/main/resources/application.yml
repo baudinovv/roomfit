@@ -1,0 +1,33 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: roomfit
+  datasource:
+    url: jdbc:h2:file:./data/roomfit;AUTO_SERVER=TRUE
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 40MB
+
+roomfit:
+  # Dev mode: verification codes are returned in the API response and printed to the log,
+  # demo students are seeded, and demo students accept introductions automatically.
+  # Turn it OFF in production.
+  dev-mode: ${ROOMFIT_DEV_MODE:true}
+  # HMAC key for JWTs, at least 32 characters. Override in production.
+  jwt-secret: ${ROOMFIT_JWT_SECRET:dev-only-secret-change-me-please-0123456789}
+  token-ttl-days: 30
+  upload-dir: ./uploads
+  # When true (and spring.mail.* is configured), codes are e-mailed.
+  mail-enabled: ${ROOMFIT_MAIL_ENABLED:false}
+  mail-from: no-reply@roomfit.kz
+  # Users who log in with these e-mails get the ADMIN role (verify listings, read reports).
+  admin-emails: ${ROOMFIT_ADMIN_EMAILS:}

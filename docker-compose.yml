@@ -1,0 +1,51 @@
+# Backend + PostgreSQL. Usage:
+#   cp .env.example .env   # then set ROOMFIT_JWT_SECRET
+#   docker compose up --build
+# The API is at http://localhost:8080 (the phone reaches it via your computer's LAN IP).
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: roomfit
+      POSTGRES_USER: roomfit
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-roomfit}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U roomfit -d roomfit"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: postgres
+      DB_URL: jdbc:postgresql://db:5432/roomfit
+      DB_USER: roomfit
+      DB_PASSWORD: ${DB_PASSWORD:-roomfit}
+      ROOMFIT_JWT_SECRET: ${ROOMFIT_JWT_SECRET:?Set ROOMFIT_JWT_SECRET in .env (at least 32 characters)}
+      # true = codes shown in the app + demo students. Set to false for a real pilot.
+      ROOMFIT_DEV_MODE: ${ROOMFIT_DEV_MODE:-true}
+      ROOMFIT_ADMIN_EMAILS: ${ROOMFIT_ADMIN_EMAILS:-}
+      ROOMFIT_MAIL_ENABLED: ${ROOMFIT_MAIL_ENABLED:-false}
+      SPRING_MAIL_HOST: ${SPRING_MAIL_HOST:-}
+      SPRING_MAIL_PORT: ${SPRING_MAIL_PORT:-587}
+      SPRING_MAIL_USERNAME: ${SPRING_MAIL_USERNAME:-}
+      SPRING_MAIL_PASSWORD: ${SPRING_MAIL_PASSWORD:-}
+      SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH: "true"
+      SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE: "true"
+    volumes:
+      - uploads:/app/uploads
+
+volumes:
+  pgdata:
+  uploads:

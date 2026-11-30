@@ -1,0 +1,34 @@
+{
+  "expo": {
+    "name": "RoomFit",
+    "slug": "roomfit",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "scheme": "roomfit",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "kz.roomfit.app",
+      "infoPlist": {
+        "NSPhotoLibraryUsageDescription": "RoomFit uses your photos only when you add pictures to a listing or your profile."
+      }
+    },
+    "android": {
+      "package": "kz.roomfit.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#5B4BDB"
+      }
+    },
+    "plugins": [
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "RoomFit uses your photos only when you add pictures to a listing or your profile."
+        }
+      ],
+      "expo-status-bar",
+      "expo-font"
+    ]
+  }
+}

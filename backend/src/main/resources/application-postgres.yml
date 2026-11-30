@@ -1,0 +1,9 @@
+# Run with: SPRING_PROFILES_ACTIVE=postgres
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/roomfit}
+    username: ${DB_USER:roomfit}
+    password: ${DB_PASSWORD:roomfit}
+
+roomfit:
+  dev-mode: ${ROOMFIT_DEV_MODE:false}

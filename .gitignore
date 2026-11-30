@@ -1,0 +1,24 @@
+# Backend
+backend/target/
+backend/data/
+backend/uploads/
+*.class
+.idea/
+*.iml
+
+# Mobile
+mobile/node_modules/
+mobile/.expo/
+mobile/dist/
+mobile/web-build/
+mobile/ios/
+mobile/android/
+mobile/.env
+*.log
+
+# Secrets
+.env
+
+# OS
+.DS_Store
+Thumbs.db
