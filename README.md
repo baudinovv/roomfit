@@ -1,137 +1,87 @@
 # RoomFit
 
-**Know the place and the person before you move in.**
-Проверенное студенческое жильё и подбор соседа по образу жизни для студентов Алматы.
+An app for students in Almaty: verified housing listings and roommate matching based on lifestyle compatibility, not a match percentage.
 
-- `backend/` — Spring Boot 3.5, Java 21, Maven. H2 по умолчанию, PostgreSQL через профиль.
-- `mobile/` — React Native (Expo SDK 58, TypeScript), языки kk / ru / en.
+A user verifies their university email, answers a few questions about habits (budget, district, sleep schedule, guests, cleanliness, smoking, noise, pets) and gets a list of potential roommates with an explanation of where you align and where there might be conflicts. If both sides agree to meet, a chat opens with prompts on what to discuss before moving in. Separately, there's a feed of housing listings with a "verified" badge and the option to message the owner.
 
-## Что есть в MVP
+Matching is based only on lifestyle: nationality, religion and region are neither collected nor used.
 
-| Функция из контекста (TSIS 1–2) | Где в коде |
-|---|---|
-| Верификация по университетской почте (6-значный код) | `backend/.../auth`, экраны `Email`, `Code` |
-| Согласие на обработку данных, минимум данных | `WelcomeScreen`, `User.consentAt` |
-| Профиль образа жизни: 8 вопросов (бюджет, район, сон, гости, чистота, курение, шум, питомцы) | `LifestyleScreen`, `PUT /api/me/lifestyle` |
-| Матчинг с объяснением «Why you match / Potential conflicts», без процента | `match/MatchEngine.java`, `MatchCardView` |
-| Оценка объяснения 1–5 (метрика пилота) | `POST /api/matches/{id}/rating` |
-| «Introduce us»: чат открывается только при взаимном согласии | `MatchService.intro` |
-| Подсказки для первого разговора по найденным конфликтам | `ChatScreen` (блок «Что обсудить до переезда») |
-| Лента объявлений с фильтрами, бейдж «проверено» | `listing/*`, `ListingsScreen` |
-| Report и Block, совет встречаться в публичном месте | `safety/*`, `ReportScreen`, `ChatScreen` |
-| Удаление аккаунта со всеми данными | `DELETE /api/me` |
-| Фильтр «только мой пол» (безопасность) | `RoommateGender` |
+## Architecture
 
-Матчинг учитывает **только** образ жизни. Национальность, религию и регион приложение не собирает.
+Two separate apps in one repository:
 
-**Пока не сделано:** оплата Verified+, check-in через 30 дней, сохранённые поиски и пуш-уведомления, карта (OpenStreetMap), альтернативная верификация по студенческому билету, админ-панель (модерация пока через API).
+- `backend/` — Spring Boot 3.5 (Java 21, Maven). Stores data, computes matches, issues a JWT after email verification. Runs on embedded H2 by default; switches to PostgreSQL via the `postgres` profile.
+- `mobile/` — React Native on Expo (TypeScript), kk/ru/en languages. Talks to the backend over REST, hitting port 8080 directly.
 
-## Требования
+Inside the backend, code is organized by domain: `auth` (email and verification code), `user` (profile and lifestyle), `match` (the matching engine and reasons for a match), `chat` (messaging after "Introduce us"), `listing` (housing listings), `safety` (reports and blocks), `files` (photo uploads).
 
-- **JDK 21** и **Maven 3.9+**. Или IntelliJ IDEA: открыть `backend/pom.xml`, Maven там встроенный.
-- **Node.js 20+**.
-- На телефоне **Expo Go** (или Android-эмулятор / iOS-симулятор).
+The backend stores uploaded files in `uploads` — a named Docker volume when run via Docker.
 
-Установка на Windows через winget:
+In dev mode (`ROOMFIT_DEV_MODE=true`, on by default), the verification code isn't emailed — it's printed to the log and shown right in the app; demo students and demo listings are also created automatically, so you can see everything without a second real user.
 
-```powershell
-winget install EclipseAdoptium.Temurin.21.JDK
-winget install Apache.Maven
-winget install OpenJS.NodeJS.LTS
-```
+## Running it
 
-## Запуск бэкенда
+You need JDK 21 + Maven, or just IntelliJ IDEA (it will open `backend/pom.xml` with its bundled Maven), and Node.js 20+ for the mobile app. On the phone — the Expo Go app, or an emulator/simulator.
+
+### Backend directly
 
 ```bash
 cd backend
 mvn spring-boot:run
 ```
 
-Сервер стартует на `http://localhost:8080`. В dev-режиме (по умолчанию):
-- код подтверждения печатается в лог **и** показывается в приложении, почтовый сервер не нужен;
-- создаются 10 вымышленных демо-студентов и 6 объявлений;
-- демо-студенты сразу соглашаются на «Познакомить нас» и пишут первое сообщение, чтобы весь сценарий можно было показать одному человеку.
+Comes up on `http://localhost:8080`, data stored in an H2 file.
 
-Тесты движка матчинга: `mvn test`.
-
-### Настройки (переменные окружения)
-
-| Переменная | Назначение |
-|---|---|
-| `ROOMFIT_DEV_MODE=false` | Выключить демо-режим (обязательно в продакшене) |
-| `ROOMFIT_JWT_SECRET` | Ключ для JWT, минимум 32 символа |
-| `ROOMFIT_ADMIN_EMAILS=a@kbtu.kz,b@kbtu.kz` | Кто может проверять объявления и читать жалобы |
-| `ROOMFIT_MAIL_ENABLED=true` + `SPRING_MAIL_HOST`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD` | Отправлять коды по почте |
-| `SPRING_PROFILES_ACTIVE=postgres` + `DB_URL`, `DB_USER`, `DB_PASSWORD` | PostgreSQL вместо H2 |
-
-### Через Docker (бэкенд + PostgreSQL)
-
-Нужен только Docker Desktop, без JDK и Maven.
+### Backend in Docker (with PostgreSQL)
 
 ```bash
-cp .env.example .env        # вписать ROOMFIT_JWT_SECRET (32+ символа)
+cp .env.example .env   # fill in ROOMFIT_JWT_SECRET (32+ characters)
 docker compose up --build
 ```
 
-API будет на `http://localhost:8080`, данные хранятся в томах `pgdata` и `uploads`. По умолчанию включён демо-режим (`ROOMFIT_DEV_MODE=true` в `.env`); для реального пилота поставьте `false` и настройте почту (`SPRING_MAIL_*`).
+Two containers come up: `db` (PostgreSQL) and `backend`, which waits for the database to be ready. API is on `http://localhost:8080`.
 
-Только образ бэкенда, без compose: `docker build -t roomfit-backend ./backend`. Без `SPRING_PROFILES_ACTIVE=postgres` он работает на H2 в `/app/data`.
+If port 8080 seems to be taken, and the container was just rebuilt or restarted — run `docker compose down` first, then `docker compose up -d`: recreating the network resolves most of these cases.
 
-## Запуск мобильного приложения
+### Mobile app
 
 ```bash
 cd mobile
 npm install
-npx expo install --fix     # выровнять версии пакетов под Expo SDK
+npx expo install --fix
 npx expo start
 ```
 
-Отсканируйте QR-код в Expo Go. Телефон и компьютер должны быть в одной Wi-Fi сети: приложение само берёт IP компьютера из Metro и стучится на порт 8080. Если не получается, создайте `mobile/.env`:
+Scan the QR code in Expo Go. The phone and computer need to be on the same Wi-Fi network — the app picks up the computer's IP from Metro automatically and talks to port 8080. If that doesn't work, set the address manually in `mobile/.env`:
 
 ```
 EXPO_PUBLIC_API_URL=http://192.168.1.10:8080
 ```
 
-Если Expo Go просит более новую версию SDK: `npx expo install expo@latest && npx expo install --fix`.
+### Backend environment variables
 
-## Демо-сценарий
-
-1. Выбрать язык, принять условия, нажать «Начать».
-2. Ввести почту вида `ваше.имя@kbtu.kz`. Код появится на экране (dev-режим).
-3. Заполнить «О себе» и 8 вопросов про образ жизни.
-4. **Матчи**: карточки с «Почему вы подходите» и «Возможные конфликты», оценка объяснения, «Познакомить нас».
-5. Откроется чат с подсказками, что обсудить до переезда.
-6. **Жильё**: фильтры, проверенные объявления, «Написать владельцу», своё объявление с фото.
-
-Можно войти и как демо-студент, например `demo.dana@kbtu.kz`.
-
-## Модерация (ADMIN)
-
-```bash
-# отметить объявление как проверенное
-curl -X PATCH localhost:8080/api/admin/listings/3/verify \
-  -H "Authorization: Bearer <token>" -H "Content-Type: application/json" -d '{"verified":true}'
-
-# открытые жалобы
-curl localhost:8080/api/admin/reports -H "Authorization: Bearer <token>"
-```
-
-Токен — поле `token` из ответа `POST /api/auth/verify` для почты из `ROOMFIT_ADMIN_EMAILS`.
+| Variable | Purpose |
+|---|---|
+| `ROOMFIT_DEV_MODE` | `false` — turn off demo mode (required for a real pilot) |
+| `ROOMFIT_JWT_SECRET` | JWT signing key, at least 32 characters |
+| `ROOMFIT_ADMIN_EMAILS` | emails that get access to listing moderation and reports |
+| `ROOMFIT_MAIL_ENABLED` + `SPRING_MAIL_*` | send verification codes by email instead of dev mode |
+| `SPRING_PROFILES_ACTIVE=postgres` + `DB_URL`, `DB_USER`, `DB_PASSWORD` | PostgreSQL instead of H2 |
 
 ## API
 
-| Метод | Путь | |
+| Method | Path | |
 |---|---|---|
-| POST | `/api/auth/request-code` | `{email}` → код на почту |
+| POST | `/api/auth/request-code` | `{email}` → code sent by email |
 | POST | `/api/auth/verify` | `{email, code, consent}` → `{token, user}` |
-| GET / PUT / DELETE | `/api/me` | профиль, удаление аккаунта |
-| PUT | `/api/me/lifestyle` | 8 ответов |
-| GET | `/api/matches` | матчи с reasons / conflicts |
-| POST | `/api/matches/{userId}/intro` · `/skip` · `/rating` | действия |
-| GET / POST | `/api/listings` | лента (`maxPrice`, `district`, `type`, `verifiedOnly`) / создать |
+| GET / PUT / DELETE | `/api/me` | profile, account deletion |
+| PUT | `/api/me/lifestyle` | lifestyle answers |
+| GET | `/api/matches` | matches with reasons / conflicts |
+| POST | `/api/matches/{userId}/intro` · `/skip` · `/rating` | actions on a match |
+| GET / POST | `/api/listings` | listing feed / create one |
 | GET / PUT / DELETE | `/api/listings/{id}` | |
-| POST | `/api/listings/{id}/contact` | открыть чат с владельцем |
+| POST | `/api/listings/{id}/contact` | open a chat with the owner |
 | GET | `/api/conversations`, `/api/conversations/{id}` | |
-| GET / POST | `/api/conversations/{id}/messages?afterId=` | сообщения (приложение опрашивает раз в 3 с) |
-| POST | `/api/reports`, `/api/blocks/{userId}` | безопасность |
-| POST | `/api/files` | загрузка фото (multipart `file`) |
+| GET / POST | `/api/conversations/{id}/messages?afterId=` | messages |
+| POST | `/api/reports`, `/api/blocks/{userId}` | reports and blocks |
+| POST | `/api/files` | photo upload (multipart `file`) |
