@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import {
-  ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, TextInputProps, TextStyle, View,
+  ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, TextInputProps, TextStyle, View,
   ViewStyle,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -316,6 +316,46 @@ export const styles = StyleSheet.create({
   },
   emptyIcon: {
     width: 80, height: 80, borderRadius: 40, backgroundColor: colors.lavender,
+    alignItems: 'center', justifyContent: 'center',
+  },
+});
+
+/** In-app confirmation dialog: works the same on iOS, Android and web (Alert.alert is a no-op on web). */
+export function ConfirmModal({ visible, title, message, confirmLabel, cancelLabel, onConfirm, onCancel, busy, icon = 'warning' }: {
+  visible: boolean;
+  title: string;
+  message?: string;
+  confirmLabel: string;
+  cancelLabel: string;
+  onConfirm: () => void;
+  onCancel: () => void;
+  busy?: boolean;
+  icon?: IconName;
+}) {
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
+      <View style={modal.backdrop}>
+        <View style={modal.box} accessibilityRole="alert">
+          <View style={modal.icon}>
+            <Ionicons name={icon} size={28} color={colors.coralDark} />
+          </View>
+          <Text style={[type.h2, { textAlign: 'center', marginTop: space(3) }]}>{title}</Text>
+          {message ? <Muted style={{ textAlign: 'center', marginTop: space(2) }}>{message}</Muted> : null}
+          <Button title={confirmLabel} variant="danger" onPress={onConfirm} loading={busy} style={{ marginTop: space(5) }} />
+          <Button title={cancelLabel} variant="secondary" onPress={onCancel} style={{ marginTop: space(2) }} />
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+const modal = StyleSheet.create({
+  backdrop: {
+    flex: 1, backgroundColor: 'rgba(31,27,58,0.55)', alignItems: 'center', justifyContent: 'center', padding: space(6),
+  },
+  box: { backgroundColor: colors.white, borderRadius: 24, padding: space(6), width: '100%', maxWidth: 380 },
+  icon: {
+    width: 56, height: 56, borderRadius: 28, backgroundColor: '#FDECEA', alignSelf: 'center',
     alignItems: 'center', justifyContent: 'center',
   },
 });

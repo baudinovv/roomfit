@@ -5,7 +5,7 @@ import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
 import React from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { AuthProvider } from './src/auth/AuthContext';
+import { AuthProvider, useAuth } from './src/auth/AuthContext';
 import { Loading } from './src/components/ui';
 import { I18nProvider } from './src/i18n';
 import RootNavigator from './src/navigation/RootNavigator';
@@ -22,6 +22,21 @@ const theme = {
   },
 };
 
+/**
+ * Sign-in, onboarding and the main app share some screen names (for example Lifestyle).
+ * A fresh container per phase makes sure the old navigation state is not reused.
+ */
+function Navigation() {
+  const { loading, me } = useAuth();
+  const phase = loading ? 'loading' : !me ? 'auth' : me.profileComplete ? 'main' : 'onboarding';
+  return (
+    <NavigationContainer key={phase} theme={theme}>
+      <StatusBar style="dark" />
+      <RootNavigator />
+    </NavigationContainer>
+  );
+}
+
 export default function App() {
   const [fontsLoaded] = useFonts({
     Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Inter_800ExtraBold,
@@ -34,10 +49,7 @@ export default function App() {
       ) : (
         <I18nProvider>
           <AuthProvider>
-            <NavigationContainer theme={theme}>
-              <StatusBar style="dark" />
-              <RootNavigator />
-            </NavigationContainer>
+            <Navigation />
           </AuthProvider>
         </I18nProvider>
       )}

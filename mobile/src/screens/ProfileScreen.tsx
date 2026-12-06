@@ -1,11 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import React from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { api } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
-import { Avatar, Badge, Button, Card, Chip, Label, Muted, Screen } from '../components/ui';
+import { Avatar, Badge, Button, Card, Chip, ConfirmModal, ErrorBox, Label, Muted, Screen } from '../components/ui';
 import { errorText, LANGS, useI18n } from '../i18n';
 import type { RootStackParamList } from '../navigation/types';
 import { colors, font, space } from '../theme';
@@ -24,23 +24,23 @@ export default function ProfileScreen() {
   const { t, lang, setLang } = useI18n();
   const { me, signOut } = useAuth();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   if (!me) return null;
 
-  const deleteAccount = () =>
-    Alert.alert(t('profile.deleteAccount'), t('profile.deleteConfirm'), [
-      { text: t('common.cancel'), style: 'cancel' },
-      {
-        text: t('common.delete'), style: 'destructive',
-        onPress: async () => {
-          try {
-            await api.deleteAccount();
-            await signOut();
-          } catch (e) {
-            Alert.alert(errorText(t, e));
-          }
-        },
-      },
-    ]);
+  const deleteAccount = async () => {
+    setDeleting(true);
+    try {
+      await api.deleteAccount();
+      await signOut();
+    } catch (e) {
+      setConfirmDelete(false);
+      setError(errorText(t, e));
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   return (
     <Screen>
@@ -73,7 +73,20 @@ export default function ProfileScreen() {
       </View>
 
       <Button title={t('profile.signOut')} variant="secondary" onPress={signOut} style={{ marginBottom: space(3) }} />
-      <Button title={t('profile.deleteAccount')} variant="ghost" onPress={deleteAccount} />
+      {error && <ErrorBox message={error} />}
+      <Button title={t('profile.deleteAccount')} variant="ghost" icon="trash-outline" onPress={() => setConfirmDelete(true)} />
+
+      <ConfirmModal
+        visible={confirmDelete}
+        icon="trash-outline"
+        title={t('profile.deleteAccount')}
+        message={t('profile.deleteConfirm')}
+        confirmLabel={t('common.delete')}
+        cancelLabel={t('common.cancel')}
+        busy={deleting}
+        onConfirm={deleteAccount}
+        onCancel={() => setConfirmDelete(false)}
+      />
     </Screen>
   );
 }
